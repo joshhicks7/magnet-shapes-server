@@ -59,7 +59,7 @@ function handleCreateSession(ws: WebSocket, playerName: string, shapeType: Shape
   }
 
   const sessionId = uuidv4().substring(0, 8).toUpperCase();
-  const session = new GameSession(sessionId, shapeType);
+  const session = new GameSession(sessionId, shapeType, clientData.playerId);
   
   const player = session.addPlayer(clientData.playerId, playerName);
   if (!player) {
@@ -190,6 +190,33 @@ function handlePlaceMagnet(ws: WebSocket, position: { x: number; y: number }): v
   }
 }
 
+function handleStartGame(ws: WebSocket): void {
+  const clientData = clientInfo.get(ws);
+  if (!clientData || !clientData.sessionId) {
+    sendToClient(ws, { type: 'ERROR', message: 'Not in a session' });
+    return;
+  }
+
+  const session = sessions.get(clientData.sessionId);
+  if (!session) {
+    sendToClient(ws, { type: 'ERROR', message: 'Session not found' });
+    return;
+  }
+
+  const result = session.startGame(clientData.playerId);
+  if (!result.success) {
+    sendToClient(ws, { type: 'ERROR', message: result.error || 'Failed to start game' });
+    return;
+  }
+
+  console.log(`🎮 Game started in session ${clientData.sessionId}`);
+
+  broadcastToSession(clientData.sessionId, {
+    type: 'GAME_STARTED',
+    gameState: session.getState(),
+  });
+}
+
 function handleLeaveSession(ws: WebSocket): void {
   const clientData = clientInfo.get(ws);
   if (!clientData || !clientData.sessionId) return;
@@ -241,6 +268,10 @@ function handleMessage(ws: WebSocket, data: string): void {
 
       case 'PLACE_MAGNET':
         handlePlaceMagnet(ws, message.position);
+        break;
+
+      case 'START_GAME':
+        handleStartGame(ws);
         break;
 
       case 'LEAVE_SESSION':

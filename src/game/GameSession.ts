@@ -35,7 +35,7 @@ export interface PlacementResult {
 export class GameSession {
   private state: GameState;
 
-  constructor(sessionId: string, shapeType: ShapeType) {
+  constructor(sessionId: string, shapeType: ShapeType, hostPlayerId: string) {
     this.state = {
       sessionId,
       shapeType,
@@ -45,6 +45,7 @@ export class GameSession {
       status: 'waiting',
       winnerId: null,
       maxMagnetsPerPlayer: GAME_CONFIG.MAGNETS_PER_PLAYER,
+      hostPlayerId,
     };
   }
 
@@ -80,12 +81,6 @@ export class GameSession {
 
     this.state.players.push(newPlayer);
 
-    // Auto-start game if minimum players reached
-    if (this.state.players.length >= GAME_CONFIG.MIN_PLAYERS_TO_START && 
-        this.state.status === 'waiting') {
-      this.startGame();
-    }
-
     return newPlayer;
   }
 
@@ -113,13 +108,32 @@ export class GameSession {
     return true;
   }
 
-  private startGame(): void {
+  /**
+   * Start the game (can only be called by host when enough players joined)
+   */
+  startGame(requestingPlayerId: string): { success: boolean; error?: string } {
+    if (requestingPlayerId !== this.state.hostPlayerId) {
+      return { success: false, error: 'Only the host can start the game' };
+    }
+
     if (this.state.players.length < GAME_CONFIG.MIN_PLAYERS_TO_START) {
-      return;
+      return { success: false, error: `Need at least ${GAME_CONFIG.MIN_PLAYERS_TO_START} players to start` };
+    }
+
+    if (this.state.status !== 'waiting') {
+      return { success: false, error: 'Game has already started' };
     }
 
     this.state.status = 'playing';
     this.state.currentTurnPlayerId = this.state.players[0].id;
+    return { success: true };
+  }
+
+  /**
+   * Check if a player is the host
+   */
+  isHost(playerId: string): boolean {
+    return this.state.hostPlayerId === playerId;
   }
 
   private switchTurn(): void {

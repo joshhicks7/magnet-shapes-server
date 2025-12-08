@@ -50,6 +50,7 @@ export interface GameState {
   status: 'waiting' | 'playing' | 'finished';
   winnerId: string | null;
   maxMagnetsPerPlayer: number;
+  hostPlayerId: string; // The player who created the session (can start the game)
 }
 
 // ==========================================
@@ -70,7 +71,8 @@ export type ClientMessage =
   | { type: 'JOIN_SESSION'; sessionId: string; playerName: string }
   | { type: 'CREATE_SESSION'; playerName: string; shapeType: ShapeType }
   | { type: 'PLACE_MAGNET'; position: Position }
-  | { type: 'LEAVE_SESSION' };
+  | { type: 'LEAVE_SESSION' }
+  | { type: 'START_GAME' };
 
 // Server -> Client messages
 export type ServerMessage =
